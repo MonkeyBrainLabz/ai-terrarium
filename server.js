@@ -3,7 +3,7 @@ import express from 'express';
 import fs from 'fs';
 import os from 'os';
 import path from 'path';
-import { exec, execFile } from 'child_process';
+import { exec, execFile, spawn } from 'child_process';
 import { promisify } from 'util';
 import * as sea from 'node:sea';
 
@@ -1024,12 +1024,59 @@ app.post('/api/clear', (req, res) => {
   res.json({ ok: true });
 });
 
+function launchAppWindow(url) {
+  if (process.platform !== 'win32') return;
+  const roots = [process.env.ProgramFiles, process.env['ProgramFiles(x86)'], process.env.LOCALAPPDATA].filter(Boolean);
+  const candidates = [
+    ['Citro Labs', 'ego lite', 'Application', 'ego.exe'],
+    ['Google', 'Chrome', 'Application', 'chrome.exe'],
+    ['BraveSoftware', 'Brave-Browser', 'Application', 'brave.exe'],
+    ['Microsoft', 'Edge', 'Application', 'msedge.exe']
+  ];
+  for (const parts of candidates) {
+    for (const root of roots) {
+      const exe = path.join(root, ...parts);
+      if (fs.existsSync(exe)) {
+        const child = spawn(exe, [`--app=${url}`, '--window-size=1460,920'], {
+          detached: true,
+          stdio: 'ignore'
+        });
+        child.unref();
+        return;
+      }
+    }
+  }
+  exec(`start "" "${url}"`);
+}
+
+function minimizeConsoleWindow() {
+  if (process.platform !== 'win32') return;
+  const ps = `
+Add-Type -Name W -Namespace N -MemberDefinition '[DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n);'
+$target = Get-Process -Id ${process.pid} -ErrorAction SilentlyContinue
+$h = if ($target) { $target.MainWindowHandle } else { [IntPtr]::Zero }
+if ($h -eq [IntPtr]::Zero) {
+  $ppid = (Get-CimInstance Win32_Process -Filter "ProcessId=${process.pid}" -ErrorAction SilentlyContinue).ParentProcessId
+  if ($ppid) {
+    $parent = Get-Process -Id $ppid -ErrorAction SilentlyContinue
+    if ($parent -and $parent.ProcessName -match '^(WindowsTerminal|conhost|cmd)$') { $h = $parent.MainWindowHandle }
+  }
+}
+if ($h -ne [IntPtr]::Zero) { [N.W]::ShowWindow($h, 6) | Out-Null }
+`;
+  execFile('powershell', ['-NoProfile', '-NonInteractive', '-WindowStyle', 'Hidden', '-Command', ps], {
+    timeout: 5000,
+    windowsHide: true
+  }, () => {});
+}
+
 resetHeartbeat();
 app.listen(PORT, HOST, () => {
   const url = `http://localhost:${PORT}`;
   console.log(`AI Terrarium running at ${url} (bound to ${HOST})`);
   console.log(`Models: Qwen4=${QWEN_MODEL} | Nemotron=${NEMO_MODEL}`);
   if (isSea && process.platform === 'win32') {
-    exec(`start "" "${url}"`);
+    minimizeConsoleWindow();
+    launchAppWindow(url);
   }
 });
