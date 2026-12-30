@@ -13,9 +13,20 @@ const isSea = Boolean(sea?.isSea?.());
 const BASE_DIR = isSea ? path.dirname(process.execPath) : process.cwd();
 const DATA_DIR = path.join(BASE_DIR, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'terrarium.json');
+const KEY_FILE = path.join(DATA_DIR, 'api-key.local');
 
 const LLM_BASE_URL = (process.env.LLM_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/$/, '');
-const LLM_API_KEY = process.env.LLM_API_KEY || process.env.NVIDIA_API_KEY || '';
+let runtimeApiKey = '';
+try {
+  if (fs.existsSync(KEY_FILE)) {
+    runtimeApiKey = fs.readFileSync(KEY_FILE, 'utf8').trim();
+  }
+} catch {
+  runtimeApiKey = '';
+}
+function getActiveApiKey() {
+  return runtimeApiKey || process.env.LLM_API_KEY || process.env.NVIDIA_API_KEY || '';
+}
 const QWEN_MODEL = process.env.QWEN_MODEL || 'qwen/qwen4-35b-a3b';
 const NEMO_MODEL = process.env.NEMO_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
 const SPEAKER_ORDER = ['Qwen4', 'Nemotron'];
@@ -364,8 +375,9 @@ function recallRelevantDiary(agentName, queryText, recentCount = 6, maxRecall = 
 }
 
 async function callLLM(model, messages, maxTokens = 260, timeoutMs = 60_000) {
-  if (!LLM_API_KEY) {
-    throw new Error('Missing LLM_API_KEY in .env');
+  const apiKey = getActiveApiKey();
+  if (!apiKey) {
+    throw new Error('Missing API key — click 🔑 Key in the header or set LLM_API_KEY in .env');
   }
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), timeoutMs);
@@ -374,7 +386,7 @@ async function callLLM(model, messages, maxTokens = 260, timeoutMs = 60_000) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        Authorization: `Bearer ${LLM_API_KEY}`
+        Authorization: `Bearer ${apiKey}`
       },
       body: JSON.stringify({
         model,
@@ -750,7 +762,30 @@ app.get('/api/state', (req, res) => {
     isGenerating,
     lastError,
     turnsThisHour: turnsInLastHour(),
-    hasApiKey: Boolean(LLM_API_KEY)
+    hasApiKey: Boolean(getActiveApiKey()),
+    keySource: runtimeApiKey ? 'custom' : ((process.env.LLM_API_KEY || process.env.NVIDIA_API_KEY) ? 'env' : 'none')
+  });
+});
+
+app.post('/api/key', (req, res) => {
+  const nextKey = String(req.body?.apiKey || '').trim();
+  const persist = Boolean(req.body?.persist);
+  runtimeApiKey = nextKey;
+  lastError = null;
+  try {
+    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
+    if (nextKey && persist) {
+      fs.writeFileSync(KEY_FILE, nextKey, { encoding: 'utf8', mode: 0o600 });
+    } else if (fs.existsSync(KEY_FILE)) {
+      fs.unlinkSync(KEY_FILE);
+    }
+  } catch (e) {
+    console.warn('[key] persist warning:', e.message);
+  }
+  res.json({
+    ok: true,
+    hasApiKey: Boolean(getActiveApiKey()),
+    keySource: runtimeApiKey ? 'custom' : ((process.env.LLM_API_KEY || process.env.NVIDIA_API_KEY) ? 'env' : 'none')
   });
 });
 

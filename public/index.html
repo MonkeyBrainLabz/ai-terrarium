@@ -520,6 +520,47 @@
       border-bottom: 1px solid #5c2227;
       display: none;
     }
+    .modal-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(5, 7, 12, 0.72);
+      align-items: center;
+      justify-content: center;
+      z-index: 100;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-card {
+      width: 100%;
+      max-width: 420px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.5);
+    }
+    .modal-card h3 { font-size: 15px; }
+    .modal-card p { font-size: 12.5px; color: var(--muted); line-height: 1.4; }
+    .modal-card input[type="password"] {
+      width: 100%;
+      background: var(--bg);
+      color: var(--text);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 9px 11px;
+      font-size: 13.5px;
+    }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 8px;
+      margin-top: 4px;
+      flex-wrap: wrap;
+    }
   </style>
 </head>
 <body>
@@ -539,6 +580,7 @@
       <button id="alertsBtn" title="Windows desktop toast notifications for dreams, artifacts & mentions">🔕 Alerts: OFF</button>
       <button id="exportBtn" title="Download chat, notes, shelf & dreams as Markdown">📖 Export</button>
       <button id="compactBtn" title="Compact older chat & diaries into a long-term summary">🗜️ Compact</button>
+      <button id="keyBtn" title="Swap API key without restarting">🔑 Key</button>
       <select id="intervalSel" title="Heartbeat speed">
         <option value="30">Every 30s</option>
         <option value="60">Every 1m</option>
@@ -648,6 +690,22 @@
       </div>
     </aside>
   </main>
+  </div>
+  <div id="keyModal" class="modal-backdrop">
+    <div class="modal-card">
+      <h3>🔑 Swap API Key</h3>
+      <p id="keySourceText">Current source: System env</p>
+      <input id="apiKeyInput" type="password" placeholder="Paste API key (e.g. nvapi-...)" autocomplete="off" />
+      <label style="font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer">
+        <input id="persistKeyChk" type="checkbox" checked />
+        Remember across restarts (saved locally in data/api-key.local)
+      </label>
+      <div class="modal-actions">
+        <button id="resetKeyBtn" type="button">Reset to Env</button>
+        <button id="cancelKeyBtn" type="button">Cancel</button>
+        <button id="saveKeyBtn" type="button" class="primary">Save Key</button>
+      </div>
+    </div>
   </div>
   <script>
     let lastMsgCount = 0;
@@ -774,6 +832,12 @@
       $('toggleBtn').textContent = data.settings.running ? 'Pause Heartbeat' : 'Start Heartbeat';
       $('dreamBtn').textContent = data.settings.dreaming ? '🌙 Dream: ON' : '🌙 Dream: OFF';
       $('alertsBtn').textContent = data.settings.desktopAlerts ? '🔔 Alerts: ON' : '🔕 Alerts: OFF';
+      $('keyBtn').textContent = data.keySource === 'custom' ? '🔑 Key ●' : '🔑 Key';
+      $('keySourceText').textContent = data.keySource === 'custom'
+        ? 'Active: Custom override key (takes effect immediately, never leaves your PC).'
+        : data.keySource === 'env'
+          ? 'Active: System environment key (NVIDIA_API_KEY / .env).'
+          : 'Active: None — paste an API key below to start.';
       $('stepBtn').disabled = data.isGenerating;
       $('craftQwenBtn').disabled = data.isGenerating;
       $('craftNemoBtn').disabled = data.isGenerating;
@@ -997,6 +1061,36 @@
 
     $('alertsBtn').onclick = async () => {
       await fetch('/api/alerts', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+      refresh();
+    };
+
+    $('keyBtn').onclick = () => {
+      $('apiKeyInput').value = '';
+      $('keyModal').classList.add('open');
+      $('apiKeyInput').focus();
+    };
+    $('cancelKeyBtn').onclick = () => $('keyModal').classList.remove('open');
+    $('keyModal').onclick = e => { if (e.target === $('keyModal')) $('keyModal').classList.remove('open'); };
+    $('saveKeyBtn').onclick = async () => {
+      const apiKey = $('apiKeyInput').value.trim();
+      if (!apiKey) return;
+      await fetch('/api/key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey, persist: $('persistKeyChk').checked })
+      });
+      $('apiKeyInput').value = '';
+      $('keyModal').classList.remove('open');
+      refresh();
+    };
+    $('resetKeyBtn').onclick = async () => {
+      await fetch('/api/key', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ apiKey: '', persist: false })
+      });
+      $('apiKeyInput').value = '';
+      $('keyModal').classList.remove('open');
       refresh();
     };
 
