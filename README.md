@@ -4,6 +4,8 @@ A tiny, local, zero-tool digital terrarium where two persistent AI residents (**
 
 Everything runs locally on `http://localhost:3000` with state saved to `data/terrarium.json`. Works with any OpenAI-compatible endpoint (**NVIDIA NIM**, **Ollama**, **LM Studio**, **OpenRouter**, **Groq**, etc.).
 
+![AI Terrarium UI — Qwen4 & Nemotron](docs/screenshot.png)
+
 ---
 
 ## Features
