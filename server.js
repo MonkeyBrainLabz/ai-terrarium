@@ -143,6 +143,9 @@ function loadState() {
         if (typeof loaded.settings.autoMystery !== 'boolean') loaded.settings.autoMystery = false;
         if (typeof loaded.settings.desktopAlerts !== 'boolean') loaded.settings.desktopAlerts = false;
         if (!loaded.settings.weatherOverride) loaded.settings.weatherOverride = 'auto';
+        if (!loaded.settings.pausedAgents || typeof loaded.settings.pausedAgents !== 'object') {
+          loaded.settings.pausedAgents = { Qwen4: false, Nemotron: false };
+        }
       }
       return loaded;
     } catch {
@@ -174,7 +177,8 @@ function loadState() {
       autoDropEvery: 0,
       autoMystery: false,
       desktopAlerts: false,
-      weatherOverride: 'auto'
+      weatherOverride: 'auto',
+      pausedAgents: { Qwen4: false, Nemotron: false }
     },
     turnTimestamps: []
   };
@@ -196,6 +200,20 @@ function turnsInLastHour() {
   const cutoff = Date.now() - 3600_000;
   state.turnTimestamps = (state.turnTimestamps || []).filter(t => t > cutoff);
   return state.turnTimestamps.length;
+}
+
+function getActiveSpeakers() {
+  const paused = state.settings.pausedAgents || {};
+  return SPEAKER_ORDER.filter(name => !paused[name]);
+}
+
+function pickNextSpeaker(afterSpeaker = null) {
+  const active = getActiveSpeakers();
+  if (!active.length) return state.settings.nextSpeaker || 'Qwen4';
+  if (afterSpeaker && active.includes(afterSpeaker)) {
+    return active[(active.indexOf(afterSpeaker) + 1) % active.length];
+  }
+  return active[0];
 }
 
 function sendDesktopToast(title, body, force = false) {
@@ -543,7 +561,17 @@ async function runTurn(forcedSpeaker = null) {
     return { ok: false, error: lastError };
   }
 
-  const speaker = forcedSpeaker || state.settings.nextSpeaker || 'Qwen4';
+  let speaker = forcedSpeaker || state.settings.nextSpeaker || 'Qwen4';
+  if (!forcedSpeaker) {
+    const active = getActiveSpeakers();
+    if (!active.length) {
+      return { ok: false, error: 'Both residents are paused. Unpause Qwen4 or Nemotron to continue.' };
+    }
+    if (!active.includes(speaker)) {
+      speaker = active[0];
+      state.settings.nextSpeaker = speaker;
+    }
+  }
   const agent = AGENTS[speaker];
   if (!agent) return { ok: false, error: `Unknown speaker: ${speaker}` };
 
@@ -618,7 +646,7 @@ async function runTurn(forcedSpeaker = null) {
         state.diaries[speaker] = state.diaries[speaker].slice(-50);
       }
       state.turnTimestamps.push(Date.now());
-      state.settings.nextSpeaker = SPEAKER_ORDER[(SPEAKER_ORDER.indexOf(speaker) + 1) % SPEAKER_ORDER.length];
+      state.settings.nextSpeaker = pickNextSpeaker(speaker);
       saveState();
       sendDesktopToast(`🌙 ${speaker} had a dream`, dream);
       return { ok: true, dream: { sender: speaker, text: dream } };
@@ -677,7 +705,7 @@ async function runTurn(forcedSpeaker = null) {
     }
     state.turnsSinceLastDrop = (state.turnsSinceLastDrop || 0) + 1;
     state.turnTimestamps.push(Date.now());
-    state.settings.nextSpeaker = SPEAKER_ORDER[(SPEAKER_ORDER.indexOf(speaker) + 1) % SPEAKER_ORDER.length];
+    state.settings.nextSpeaker = pickNextSpeaker(speaker);
 
     // Alert if an AI specifically mentions the human host
     if (/\b(human|host|architect|creator|are you there|you still there)\b/i.test(reply)) {
@@ -715,7 +743,7 @@ async function runTurn(forcedSpeaker = null) {
       ? `${speaker} timed out on NVIDIA NIM (${agent.model}) — rotated to next speaker.`
       : `${speaker}: ${err.message}`;
     if (!forcedSpeaker || isAbort) {
-      state.settings.nextSpeaker = SPEAKER_ORDER[(SPEAKER_ORDER.indexOf(speaker) + 1) % SPEAKER_ORDER.length];
+      state.settings.nextSpeaker = pickNextSpeaker(speaker);
       saveState();
     }
     console.error('[turn] error:', lastError);
@@ -848,8 +876,9 @@ app.post('/api/drop', (req, res) => {
   res.json({ ok: true, message: msg, topicQueue: state.topicQueue });
 
   if (!isGenerating) {
-    const next = state.settings.nextSpeaker || 'Qwen4';
-    runTurn(next).catch(() => {});
+    const active = getActiveSpeakers();
+    const next = active.includes(state.settings.nextSpeaker) ? state.settings.nextSpeaker : (active[0] || null);
+    if (next) runTurn(next).catch(() => {});
   }
 });
 
@@ -902,6 +931,21 @@ app.post('/api/toggle', (req, res) => {
   res.json({ ok: true, running: state.settings.running });
 });
 
+app.post('/api/pause-agent', (req, res) => {
+  const agent = String(req.body?.agent || '');
+  if (!SPEAKER_ORDER.includes(agent)) {
+    return res.status(400).json({ ok: false, error: 'Unknown agent' });
+  }
+  state.settings.pausedAgents = state.settings.pausedAgents || { Qwen4: false, Nemotron: false };
+  const nextVal = typeof req.body?.paused === 'boolean' ? req.body.paused : !state.settings.pausedAgents[agent];
+  state.settings.pausedAgents[agent] = nextVal;
+  if (state.settings.pausedAgents[state.settings.nextSpeaker]) {
+    state.settings.nextSpeaker = pickNextSpeaker();
+  }
+  saveState();
+  res.json({ ok: true, pausedAgents: state.settings.pausedAgents, nextSpeaker: state.settings.nextSpeaker });
+});
+
 app.post('/api/dream', (req, res) => {
   state.settings.dreaming = typeof req.body?.dreaming === 'boolean' ? req.body.dreaming : !state.settings.dreaming;
   if (state.settings.dreaming && !state.settings.running) {
@@ -940,9 +984,12 @@ app.post('/api/human', (req, res) => {
   saveState();
   res.json({ ok: true, message: msg });
 
-  // Auto-reply immediately from the targeted agent (or next speaker), bypassing Dream Mode
-  const targetSpeaker = (targetMsg && AGENTS[targetMsg.sender]) ? targetMsg.sender : (state.settings.nextSpeaker || 'Qwen4');
-  if (!isGenerating) {
+  // Auto-reply immediately from the targeted agent (or next active speaker), bypassing Dream Mode
+  const active = getActiveSpeakers();
+  const targetSpeaker = (targetMsg && AGENTS[targetMsg.sender])
+    ? targetMsg.sender
+    : (active.includes(state.settings.nextSpeaker) ? state.settings.nextSpeaker : (active[0] || null));
+  if (!isGenerating && targetSpeaker) {
     runTurn(targetSpeaker).catch(() => {});
   }
 });
