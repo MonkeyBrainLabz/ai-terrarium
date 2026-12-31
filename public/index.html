@@ -14,6 +14,7 @@
       --muted: #8b93a7;
       --qwen: #6ee7b7;
       --nemo: #93c5fd;
+      --gemma: #f472b6;
       --human: #fcd34d;
       --danger: #f87171;
     }
@@ -112,6 +113,7 @@
     button.agent-toggle { font-size: 12px; padding: 5px 10px; }
     button.agent-toggle.qwen-on { border-color: #1f4d3f; color: var(--qwen); background: #102620; }
     button.agent-toggle.nemo-on { border-color: #1e3a5f; color: var(--nemo); background: #101d30; }
+    button.agent-toggle.gemma-on { border-color: #5b2144; color: var(--gemma); background: #26101e; }
     button.agent-toggle.paused { opacity: 0.55; color: var(--muted); background: #161922; border-style: dashed; }
     main {
       flex: 1;
@@ -154,6 +156,7 @@
     }
     .msg.Qwen4 { border-left: 3px solid var(--qwen); }
     .msg.Nemotron { border-left: 3px solid var(--nemo); }
+    .msg.Gemma { border-left: 3px solid var(--gemma); }
     .msg.Human { border-left: 3px solid var(--human); align-self: flex-end; background: #1c1a14; }
     .msg.Drop {
       align-self: center;
@@ -174,6 +177,7 @@
     .sender { font-weight: 700; }
     .Qwen4 .sender { color: var(--qwen); }
     .Nemotron .sender { color: var(--nemo); }
+    .Gemma .sender { color: var(--gemma); }
     .Human .sender { color: var(--human); }
     .Drop .sender { color: #fbbf24; }
     .body { line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-size: 14px; }
@@ -355,20 +359,87 @@
     }
     .rf-fill-nemo { height: 100%; background: var(--nemo); border-radius: 999px; }
     .rf-fill-qwen { height: 100%; background: var(--qwen); border-radius: 999px; }
+    .rf-fill-gemma { height: 100%; background: var(--gemma); border-radius: 999px; }
     .tab-bar {
       display: flex;
-      gap: 6px;
+      gap: 5px;
       margin-bottom: 10px;
     }
     .tab-btn {
       flex: 1;
-      padding: 6px 8px;
-      font-size: 12px;
+      padding: 6px 6px;
+      font-size: 11.5px;
       border-radius: 8px;
       background: #151926;
       border: 1px solid var(--border);
       color: var(--muted);
       font-weight: 600;
+      white-space: nowrap;
+    }
+    .chess-wrap {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .chess-board {
+      display: grid;
+      grid-template-columns: repeat(8, 1fr);
+      border: 1px solid #353d54;
+      border-radius: 6px;
+      overflow: hidden;
+      aspect-ratio: 1 / 1;
+      width: 100%;
+      user-select: none;
+    }
+    .chess-sq {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 20px;
+      line-height: 1;
+      position: relative;
+    }
+    .chess-sq.light { background: #2b3245; }
+    .chess-sq.dark { background: #181d2b; }
+    .chess-sq.last-from { box-shadow: inset 0 0 0 2px rgba(251, 191, 36, 0.55); }
+    .chess-sq.last-to { box-shadow: inset 0 0 0 2px rgba(110, 231, 183, 0.85); }
+    .chess-sq.illegal-to { box-shadow: inset 0 0 0 2px rgba(248, 113, 113, 0.95); background: #3b1922; }
+    .chess-sq .coord {
+      position: absolute;
+      font-size: 8px;
+      color: #6b7280;
+      bottom: 1px;
+      right: 2px;
+      pointer-events: none;
+    }
+    .chess-stats {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 11.5px;
+      color: var(--muted);
+      gap: 6px;
+    }
+    .chess-log {
+      display: flex;
+      flex-direction: column;
+      gap: 5px;
+      max-height: 260px;
+      overflow-y: auto;
+    }
+    .chess-move {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 7px;
+      padding: 5px 8px;
+      font-size: 11.5px;
+      line-height: 1.35;
+      color: #d6dcf0;
+    }
+    .chess-move.illegal {
+      border-color: #6b242c;
+      background: #221318;
+      color: #fca5a5;
     }
     .tab-btn.active {
       background: #201c38;
@@ -392,6 +463,7 @@
     }
     .artifact-card.Qwen4 { border-left: 3px solid var(--qwen); }
     .artifact-card.Nemotron { border-left: 3px solid var(--nemo); }
+    .artifact-card.Gemma { border-left: 3px solid var(--gemma); }
     .artifact-meta {
       display: flex;
       justify-content: space-between;
@@ -435,6 +507,7 @@
     .diary-box h3 { font-size: 12.5px; text-transform: uppercase; letter-spacing: 0.05em; margin-bottom: 8px; }
     .diary-box.qwen h3 { color: var(--qwen); }
     .diary-box.nemo h3 { color: var(--nemo); }
+    .diary-box.gemma h3 { color: var(--gemma); }
     .diary-box.dreams h3 { color: #c4b5fd; }
     details.diary-item {
       background: var(--panel);
@@ -580,6 +653,7 @@
       <button id="toggleBtn" class="primary">Start Heartbeat</button>
       <button id="pauseQwenBtn" class="agent-toggle qwen-on" title="Pause or unpause Qwen4">🟢 Qwen4</button>
       <button id="pauseNemoBtn" class="agent-toggle nemo-on" title="Pause or unpause Nemotron">🔵 Nemo</button>
+      <button id="pauseGemmaBtn" class="agent-toggle gemma-on" title="Pause or unpause Gemma (OpenRouter)">🌸 Gemma</button>
       <button id="dreamBtn" title="Let them quietly dream into their diaries">🌙 Dream: OFF</button>
       <button id="stepBtn">Next Turn</button>
       <button id="voiceBtn" title="Toggle spoken voices">🔇 Voices: OFF</button>
@@ -663,6 +737,16 @@
             <div class="rf-track"><div id="rfQwenFill" class="rf-fill-qwen" style="width:0%"></div></div>
             <span id="rfQwenCount" style="min-width:44px;text-align:right">0</span>
           </div>
+          <div class="rf-row">
+            <span style="color:var(--nemo);min-width:92px">Nemo → Gemma</span>
+            <div class="rf-track"><div id="rfNemoGemmaFill" class="rf-fill-nemo" style="width:0%"></div></div>
+            <span id="rfNemoGemmaCount" style="min-width:44px;text-align:right">0</span>
+          </div>
+          <div class="rf-row">
+            <span style="color:var(--gemma);min-width:92px">Gemma → Nemo</span>
+            <div class="rf-track"><div id="rfGemmaNemoFill" class="rf-fill-gemma" style="width:0%"></div></div>
+            <span id="rfGemmaNemoCount" style="min-width:44px;text-align:right">0</span>
+          </div>
           <div class="rf-row" style="font-size:11px;margin-top:2px">
             <span>Host mentions in diaries</span>
             <span id="rfHumanCount">0</span>
@@ -678,38 +762,54 @@
         <h3>Nemotron's Notes</h3>
         <div id="nemoDiary"></div>
       </div>
+      <div class="diary-box gemma">
+        <h3>Gemma's Notes</h3>
+        <div id="gemmaDiary"></div>
+      </div>
     </aside>
     <aside class="dreams-col">
       <div class="tab-bar">
-        <button id="tabDreams" class="tab-btn active" type="button">🌙 Dreams (0)</button>
-        <button id="tabShelf" class="tab-btn" type="button">🏺 Shelf (0)</button>
+        <button id="tabDreams" class="tab-btn active" type="button">🌙 Dreams</button>
+        <button id="tabShelf" class="tab-btn" type="button">🏺 Shelf</button>
+        <button id="tabChess" class="tab-btn" type="button">♟️ Board</button>
       </div>
       <div id="dreamsPane" class="diary-box dreams">
         <div id="dreamsList"></div>
       </div>
       <div id="shelfPane" class="diary-box" style="display:none">
         <div class="shelf-actions">
-          <button id="craftQwenBtn" type="button" title="Ask Qwen4 to leave an artifact on the shelf">✨ Qwen4 Craft</button>
-          <button id="craftNemoBtn" type="button" title="Ask Nemotron to leave an artifact on the shelf">✨ Nemo Craft</button>
+          <button id="craftQwenBtn" type="button" title="Ask Qwen4 to leave an artifact on the shelf">✨ Qwen4</button>
+          <button id="craftNemoBtn" type="button" title="Ask Nemotron to leave an artifact on the shelf">✨ Nemo</button>
+          <button id="craftGemmaBtn" type="button" title="Ask Gemma to leave an artifact on the shelf">✨ Gemma</button>
         </div>
         <div id="shelfList"></div>
+      </div>
+      <div id="chessPane" class="chess-wrap" style="display:none">
+        <div class="chess-stats">
+          <span id="chessSummary">0 moves • 0 illegal</span>
+          <button id="resetBoardBtn" type="button" style="padding:3px 8px;font-size:11px">🔄 Reset</button>
+        </div>
+        <div id="chessBoard" class="chess-board"></div>
+        <div id="chessLog" class="chess-log"></div>
       </div>
     </aside>
   </main>
   </div>
   <div id="keyModal" class="modal-backdrop">
     <div class="modal-card">
-      <h3>🔑 Swap API Key</h3>
-      <p id="keySourceText">Current source: System env</p>
-      <input id="apiKeyInput" type="password" placeholder="Paste API key (e.g. nvapi-...)" autocomplete="off" />
+      <h3>🔑 API Keys</h3>
+      <p id="keySourceText">NVIDIA NIM: System env</p>
+      <input id="apiKeyInput" type="password" placeholder="NVIDIA NIM key (nvapi-...) — leave blank to keep current" autocomplete="off" />
+      <p id="orKeySourceText">OpenRouter (Gemma): Not set</p>
+      <input id="orKeyInput" type="password" placeholder="OpenRouter key (sk-or-...) for Gemma" autocomplete="off" />
       <label style="font-size:12.5px;color:var(--muted);display:flex;align-items:center;gap:6px;cursor:pointer">
         <input id="persistKeyChk" type="checkbox" checked />
-        Remember across restarts (saved locally in data/api-key.local)
+        Remember across restarts (saved locally in data/)
       </label>
       <div class="modal-actions">
-        <button id="resetKeyBtn" type="button">Reset to Env</button>
+        <button id="resetKeyBtn" type="button">Reset NVIDIA</button>
         <button id="cancelKeyBtn" type="button">Cancel</button>
-        <button id="saveKeyBtn" type="button" class="primary">Save Key</button>
+        <button id="saveKeyBtn" type="button" class="primary">Save Keys</button>
       </div>
     </div>
   </div>
@@ -720,6 +820,7 @@
     let replyTo = null;
     let latestMessages = [];
     let activeRightTab = 'dreams';
+    let chessResetAfterId = 0;
     let currentWeatherOverride = 'auto';
     const WEATHER_CYCLE = ['auto', 'clear', 'sunbeam', 'fog', 'storm', 'static', 'moonlit'];
     const KIND_ICONS = { haiku: '🎋', rule: '📜', doodle: '✏️', note: '🗒️', object: '🔮' };
@@ -839,21 +940,28 @@
       const paused = data.settings.pausedAgents || {};
       const qBtn = $('pauseQwenBtn');
       const nBtn = $('pauseNemoBtn');
+      const gBtn = $('pauseGemmaBtn');
       qBtn.textContent = paused.Qwen4 ? '⏸ Qwen4' : '🟢 Qwen4';
       qBtn.className = 'agent-toggle ' + (paused.Qwen4 ? 'paused' : 'qwen-on');
       nBtn.textContent = paused.Nemotron ? '⏸ Nemo' : '🔵 Nemo';
       nBtn.className = 'agent-toggle ' + (paused.Nemotron ? 'paused' : 'nemo-on');
+      gBtn.textContent = paused.Gemma ? '⏸ Gemma' : '🌸 Gemma';
+      gBtn.className = 'agent-toggle ' + (paused.Gemma ? 'paused' : 'gemma-on');
       $('dreamBtn').textContent = data.settings.dreaming ? '🌙 Dream: ON' : '🌙 Dream: OFF';
       $('alertsBtn').textContent = data.settings.desktopAlerts ? '🔔 Alerts: ON' : '🔕 Alerts: OFF';
-      $('keyBtn').textContent = data.keySource === 'custom' ? '🔑 Key ●' : '🔑 Key';
+      $('keyBtn').textContent = (data.keySource === 'custom' || data.hasOpenRouterKey) ? '🔑 Keys ●' : '🔑 Keys';
       $('keySourceText').textContent = data.keySource === 'custom'
-        ? 'Active: Custom override key (takes effect immediately, never leaves your PC).'
+        ? 'NVIDIA NIM (Qwen4/Nemo): Custom override active'
         : data.keySource === 'env'
-          ? 'Active: System environment key (NVIDIA_API_KEY / .env).'
-          : 'Active: None — paste an API key below to start.';
+          ? 'NVIDIA NIM (Qwen4/Nemo): System env (NVIDIA_API_KEY)'
+          : 'NVIDIA NIM (Qwen4/Nemo): Not set';
+      $('orKeySourceText').textContent = data.hasOpenRouterKey
+        ? 'OpenRouter (Gemma 4 31B): Active ✓'
+        : 'OpenRouter (Gemma 4 31B): Not set — paste sk-or-... below';
       $('stepBtn').disabled = data.isGenerating;
       $('craftQwenBtn').disabled = data.isGenerating;
       $('craftNemoBtn').disabled = data.isGenerating;
+      $('craftGemmaBtn').disabled = data.isGenerating;
       $('intervalSel').value = String(data.settings.intervalSeconds);
 
       // Update Weather system
@@ -888,11 +996,17 @@
         $('vibeLabel').textContent = `💫 ${v.label}`;
         $('vibePct').textContent = `${v.harmonyPct}% sync`;
         $('vibeFill').style.width = `${v.harmonyPct}%`;
-        const maxRef = Math.max(1, v.nemoMentionsQwen.total, v.qwenMentionsNemo.total);
+        const nG = v.nemoMentionsGemma || { total: 0, dreams: 0 };
+        const gN = v.gemmaMentionsNemo || { total: 0, dreams: 0 };
+        const maxRef = Math.max(1, v.nemoMentionsQwen.total, v.qwenMentionsNemo.total, nG.total, gN.total);
         $('rfNemoFill').style.width = `${Math.round((v.nemoMentionsQwen.total / maxRef) * 100)}%`;
         $('rfQwenFill').style.width = `${Math.round((v.qwenMentionsNemo.total / maxRef) * 100)}%`;
+        $('rfNemoGemmaFill').style.width = `${Math.round((nG.total / maxRef) * 100)}%`;
+        $('rfGemmaNemoFill').style.width = `${Math.round((gN.total / maxRef) * 100)}%`;
         $('rfNemoCount').textContent = `${v.nemoMentionsQwen.total} (🌙${v.nemoMentionsQwen.dreams})`;
         $('rfQwenCount').textContent = `${v.qwenMentionsNemo.total} (🌙${v.qwenMentionsNemo.dreams})`;
+        $('rfNemoGemmaCount').textContent = `${nG.total} (🌙${nG.dreams})`;
+        $('rfGemmaNemoCount').textContent = `${gN.total} (🌙${gN.dreams})`;
         $('rfHumanCount').textContent = `${v.humanMentions.total} (🌙${v.humanMentions.dreams})`;
       }
 
@@ -920,7 +1034,7 @@
           <div class="meta">
             <span class="sender">${escapeHtml(displayName)}</span>
             <span>
-              ${['Qwen4', 'Nemotron'].includes(m.sender) ? `<button class="reply-btn" onclick="replayMsg(${m.id})" title="Read aloud">🔊</button>` : ''}
+              ${['Qwen4', 'Nemotron', 'Gemma'].includes(m.sender) ? `<button class="reply-btn" onclick="replayMsg(${m.id})" title="Read aloud">🔊</button>` : ''}
               ${!['System', 'Drop'].includes(m.sender) ? `<button class="reply-btn" onclick="setReply(${m.id})">↩ Reply</button>` : ''}
               ${new Date(m.timestamp).toLocaleTimeString()}
             </span>
@@ -938,7 +1052,7 @@
           lastSpokenId = data.messages.at(-1).id;
         } else {
           for (const m of data.messages) {
-            if (m.id > lastSpokenId && ['Qwen4', 'Nemotron'].includes(m.sender)) {
+            if (m.id > lastSpokenId && ['Qwen4', 'Nemotron', 'Gemma'].includes(m.sender)) {
               speakText(m.sender, m.text);
               lastSpokenId = m.id;
             }
@@ -975,12 +1089,15 @@
 
       const qList = data.diaries.Qwen4 || [];
       const nList = data.diaries.Nemotron || [];
+      const gList = data.diaries.Gemma || [];
       $('qwenDiary').innerHTML = renderNotes('qwen', qList);
       $('nemoDiary').innerHTML = renderNotes('nemo', nList);
+      $('gemmaDiary').innerHTML = renderNotes('gemma', gList);
 
       const allDreams = [
         ...qList.filter(d => isDream(d) && matchesFilter(d)).map(d => ({ ...d, sender: 'Qwen4' })),
-        ...nList.filter(d => isDream(d) && matchesFilter(d)).map(d => ({ ...d, sender: 'Nemotron' }))
+        ...nList.filter(d => isDream(d) && matchesFilter(d)).map(d => ({ ...d, sender: 'Nemotron' })),
+        ...gList.filter(d => isDream(d) && matchesFilter(d)).map(d => ({ ...d, sender: 'Gemma' }))
       ].sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
 
       // Update Qwen4's Living Desk Plant
@@ -1012,6 +1129,7 @@
       $('plantMood').textContent = mood;
 
       $('tabDreams').textContent = `🌙 Dreams (${allDreams.length})`;
+      renderChessBoard(data.messages);
       $('dreamsList').innerHTML = allDreams.length
         ? allDreams.map(d => {
             const clean = d.text.replace(/^(?:🌙\s*Dream:\s*)+/i, '').trim();
@@ -1051,15 +1169,228 @@
         : '<div style="color:#6b7280;font-size:12px">Nothing on the shelf yet — they craft one every 10 turns, or click ✨ Craft above!</div>';
     }
 
+    const PIECE_GLYPHS = {
+      wK:'♔', wQ:'♕', wR:'♖', wB:'♗', wN:'♘', wP:'♙',
+      bK:'♚', bQ:'♛', bR:'♜', bB:'♝', bN:'♞', bP:'♟'
+    };
+
+    function initialChessBoard() {
+      const b = Array.from({ length: 8 }, () => Array(8).fill(null));
+      const back = ['R','N','B','Q','K','B','N','R'];
+      for (let c = 0; c < 8; c++) {
+        b[0][c] = 'b' + back[c];
+        b[1][c] = 'bP';
+        b[6][c] = 'wP';
+        b[7][c] = 'w' + back[c];
+      }
+      return b;
+    }
+
+    function sqToRC(sq) {
+      const c = sq.charCodeAt(0) - 97;
+      const r = 8 - Number(sq[1]);
+      return (c >= 0 && c < 8 && r >= 0 && r < 8) ? [r, c] : null;
+    }
+
+    function parseChessMove(text) {
+      if (!text) return null;
+      // 1. Prefer explicitly numbered moves and pick the highest move number (ignores recaps like "after 1...Nf6")
+      const numRe = /\b(\d+)(\.{1,3})\s*(0-0-0|O-O-O|0-0|O-O|[KQRBN][a-h1-8]?x?[a-h][1-8][+#]?|[a-h]x[a-h][1-8][+#]?|[a-h][1-8][+#]?)\b/g;
+      let best = null;
+      for (const m of text.matchAll(numRe)) {
+        const num = Number(m[1]);
+        const dots = m[2];
+        const tok = m[3];
+        if (!best || num > best.num || (num === best.num && dots === '...')) {
+          best = { num, dots, tok };
+        }
+      }
+      if (best) {
+        const hintColor = best.dots === '...' ? 'b' : 'w';
+        const t = best.tok;
+        const moveNum = best.num;
+        if (/^(0-0-0|O-O-O)$/.test(t)) return { castle: 'Q', raw: '0-0-0', hintColor, moveNum };
+        if (/^(0-0|O-O)$/.test(t)) return { castle: 'K', raw: '0-0', hintColor, moveNum };
+        const sm = t.match(/^([KQRBN])([a-h1-8])?x?([a-h][1-8])/);
+        if (sm) return { piece: sm[1], fromHint: sm[2] || null, to: sm[3], raw: t, hintColor, moveNum };
+        const pcm = t.match(/^([a-h])x([a-h][1-8])/);
+        if (pcm) return { piece: 'P', fromHint: pcm[1], to: pcm[2], raw: t, hintColor, moveNum };
+        const ppm = t.match(/^([a-h][1-8])/);
+        if (ppm) return { piece: 'P', to: ppm[1], raw: t, hintColor, moveNum };
+      }
+      // 2. Fallback for unnumbered moves
+      if (/\b0-0-0\b|\bO-O-O\b/.test(text)) return { castle: 'Q', raw: '0-0-0', hintColor: null };
+      if (/\b0-0\b|\bO-O\b/.test(text)) return { castle: 'K', raw: '0-0', hintColor: null };
+      const sanRe = /\b([KQRBN])([a-h1-8])?x?([a-h][1-8])[+#]?\b/;
+      const sm = text.match(sanRe);
+      if (sm) return { piece: sm[1], fromHint: sm[2] || null, to: sm[3], raw: sm[0], hintColor: null };
+      const pawnCapRe = /\b([a-h])x([a-h][1-8])[+#]?\b/;
+      const pcm = text.match(pawnCapRe);
+      if (pcm) return { piece: 'P', fromHint: pcm[1], to: pcm[2], raw: pcm[0], hintColor: null };
+      const wordRe = /\b(king|queen|rook|bishop|knight|pawn)\s+(?:to|takes|captures|x)\s+([a-h][1-8])\b/i;
+      const wm = text.match(wordRe);
+      if (wm) {
+        const map = { king:'K', queen:'Q', rook:'R', bishop:'B', knight:'N', pawn:'P' };
+        return { piece: map[wm[1].toLowerCase()], to: wm[2].toLowerCase(), raw: `${wm[1]} → ${wm[2].toLowerCase()}`, hintColor: null };
+      }
+      return null;
+    }
+
+    function isLegalStep(board, pieceType, color, r1, c1, r2, c2) {
+      const dr = r2 - r1, dc = c2 - c1;
+      const adr = Math.abs(dr), adc = Math.abs(dc);
+      const pathClear = () => {
+        const sr = Math.sign(dr), sc = Math.sign(dc);
+        let r = r1 + sr, c = c1 + sc;
+        while (r !== r2 || c !== c2) {
+          if (board[r][c]) return false;
+          r += sr; c += sc;
+        }
+        return true;
+      };
+      if (pieceType === 'N') return (adr === 2 && adc === 1) || (adr === 1 && adc === 2);
+      if (pieceType === 'K') return adr <= 1 && adc <= 1;
+      if (pieceType === 'B') return adr === adc && adr > 0 && pathClear();
+      if (pieceType === 'R') return (dr === 0 || dc === 0) && (adr + adc > 0) && pathClear();
+      if (pieceType === 'Q') return ((adr === adc) || dr === 0 || dc === 0) && (adr + adc > 0) && pathClear();
+      if (pieceType === 'P') {
+        const dir = color === 'w' ? -1 : 1;
+        const startRow = color === 'w' ? 6 : 1;
+        if (dc === 0 && dr === dir && !board[r2][c2]) return true;
+        if (dc === 0 && dr === 2 * dir && r1 === startRow && !board[r1 + dir][c1] && !board[r2][c2]) return true;
+        if (adc === 1 && dr === dir && board[r2][c2] && board[r2][c2][0] !== color) return true;
+        return false;
+      }
+      return false;
+    }
+
+    function renderChessBoard(messages) {
+      let board = initialChessBoard();
+      let log = [];
+      let illegalCount = 0;
+      let lastFrom = null, lastTo = null, lastIllegal = false;
+      let lastSender = null;
+      let colorMap = {};
+
+      for (const m of messages) {
+        if (m.id <= chessResetAfterId || m.sender === 'System' || m.sender === 'Drop') continue;
+        const mv = parseChessMove(m.text);
+        if (!mv) continue;
+        if (mv.moveNum === 1 && mv.hintColor === 'w' && log.length > 0) {
+          board = initialChessBoard();
+          log = [];
+          illegalCount = 0;
+          lastFrom = null; lastTo = null; lastIllegal = false;
+          lastSender = null;
+          colorMap = {};
+        }
+        if (!colorMap[m.sender]) {
+          const assigned = Object.values(colorMap);
+          if (mv.hintColor && !assigned.includes(mv.hintColor)) {
+            colorMap[m.sender] = mv.hintColor;
+          } else {
+            colorMap[m.sender] = assigned.includes('w') ? 'b' : 'w';
+          }
+        }
+        const color = colorMap[m.sender];
+        const doubleTurn = lastSender === m.sender;
+        lastSender = m.sender;
+
+        if (mv.castle) {
+          const row = color === 'w' ? 7 : 0;
+          const kTo = mv.castle === 'K' ? 6 : 2;
+          const rFrom = mv.castle === 'K' ? 7 : 0;
+          const rTo = mv.castle === 'K' ? 5 : 3;
+          board[row][4] = null; board[row][rFrom] = null;
+          board[row][kTo] = color + 'K'; board[row][rTo] = color + 'R';
+          lastFrom = [row, 4]; lastTo = [row, kTo]; lastIllegal = doubleTurn;
+          if (doubleTurn) illegalCount++;
+          log.push({ sender: m.sender, raw: mv.raw, illegal: doubleTurn ? 'Double turn!' : null });
+          continue;
+        }
+
+        const dest = sqToRC(mv.to);
+        if (!dest) continue;
+        const [r2, c2] = dest;
+        const candidates = [];
+        for (let r = 0; r < 8; r++) {
+          for (let c = 0; c < 8; c++) {
+            if (board[r][c] !== color + mv.piece) continue;
+            if (mv.fromHint) {
+              if (/[a-h]/.test(mv.fromHint) && c !== mv.fromHint.charCodeAt(0) - 97) continue;
+              if (/[1-8]/.test(mv.fromHint) && r !== 8 - Number(mv.fromHint)) continue;
+            }
+            candidates.push([r, c]);
+          }
+        }
+        let chosen = candidates.find(([r, c]) => isLegalStep(board, mv.piece, color, r, c, r2, c2));
+        let reason = null;
+        if (board[r2][c2] && board[r2][c2][0] === color) {
+          reason = `Stacked on own ${board[r2][c2][1]}!`;
+        }
+        if (!chosen) {
+          chosen = candidates[0] || null;
+          reason = reason || (chosen ? 'Illegal teleport / blocked!' : 'No such piece left!');
+        }
+        if (doubleTurn && !reason) reason = 'Double turn!';
+        if (chosen) {
+          board[chosen[0]][chosen[1]] = null;
+          lastFrom = chosen;
+        } else {
+          lastFrom = null;
+        }
+        board[r2][c2] = color + mv.piece;
+        lastTo = [r2, c2];
+        lastIllegal = Boolean(reason);
+        if (reason) illegalCount++;
+        log.push({ sender: m.sender, raw: mv.raw, illegal: reason });
+      }
+
+      $('chessSummary').textContent = `${log.length} moves • 🚨 ${illegalCount} illegal`;
+      const el = $('chessBoard');
+      let html = '';
+      for (let r = 0; r < 8; r++) {
+        for (let c = 0; c < 8; c++) {
+          const isLight = (r + c) % 2 === 0;
+          const isFrom = lastFrom && lastFrom[0] === r && lastFrom[1] === c;
+          const isTo = lastTo && lastTo[0] === r && lastTo[1] === c;
+          const cls = [
+            'chess-sq',
+            isLight ? 'light' : 'dark',
+            isFrom ? 'last-from' : '',
+            isTo ? (lastIllegal ? 'illegal-to' : 'last-to') : ''
+          ].filter(Boolean).join(' ');
+          const piece = board[r][c] ? PIECE_GLYPHS[board[r][c]] : '';
+          const coord = (r === 7 || c === 0) ? `<span class="coord">${r === 7 ? String.fromCharCode(97 + c) : ''}${c === 0 ? (8 - r) : ''}</span>` : '';
+          html += `<div class="${cls}">${piece}${coord}</div>`;
+        }
+      }
+      el.innerHTML = html;
+      $('chessLog').innerHTML = log.length
+        ? log.slice().reverse().map(x => `
+            <div class="chess-move${x.illegal ? ' illegal' : ''}">
+              <strong>${escapeHtml(x.sender)}</strong>: ${escapeHtml(x.raw)}
+              ${x.illegal ? `<div style="font-size:11px">🚨 ${escapeHtml(x.illegal)}</div>` : ''}
+            </div>`).join('')
+        : '<div style="color:#6b7280;font-size:12px">No chess moves detected yet — tell them to play!</div>';
+    }
+
     function switchRightTab(tab) {
       activeRightTab = tab;
       $('tabDreams').classList.toggle('active', tab === 'dreams');
       $('tabShelf').classList.toggle('active', tab === 'shelf');
+      $('tabChess').classList.toggle('active', tab === 'chess');
       $('dreamsPane').style.display = tab === 'dreams' ? 'block' : 'none';
       $('shelfPane').style.display = tab === 'shelf' ? 'block' : 'none';
+      $('chessPane').style.display = tab === 'chess' ? 'flex' : 'none';
     }
     $('tabDreams').onclick = () => switchRightTab('dreams');
     $('tabShelf').onclick = () => switchRightTab('shelf');
+    $('tabChess').onclick = () => switchRightTab('chess');
+    $('resetBoardBtn').onclick = () => {
+      if (latestMessages.length) chessResetAfterId = latestMessages.at(-1).id;
+      refresh();
+    };
 
     $('weatherPill').onclick = async () => {
       const idx = WEATHER_CYCLE.indexOf(currentWeatherOverride);
@@ -1079,20 +1410,26 @@
 
     $('keyBtn').onclick = () => {
       $('apiKeyInput').value = '';
+      $('orKeyInput').value = '';
       $('keyModal').classList.add('open');
-      $('apiKeyInput').focus();
+      $('orKeyInput').focus();
     };
     $('cancelKeyBtn').onclick = () => $('keyModal').classList.remove('open');
     $('keyModal').onclick = e => { if (e.target === $('keyModal')) $('keyModal').classList.remove('open'); };
     $('saveKeyBtn').onclick = async () => {
       const apiKey = $('apiKeyInput').value.trim();
-      if (!apiKey) return;
+      const openRouterKey = $('orKeyInput').value.trim();
+      if (!apiKey && !openRouterKey) return;
+      const body = { persist: $('persistKeyChk').checked };
+      if (apiKey) body.apiKey = apiKey;
+      if (openRouterKey) body.openRouterKey = openRouterKey;
       await fetch('/api/key', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ apiKey, persist: $('persistKeyChk').checked })
+        body: JSON.stringify(body)
       });
       $('apiKeyInput').value = '';
+      $('orKeyInput').value = '';
       $('keyModal').classList.remove('open');
       refresh();
     };
@@ -1110,6 +1447,7 @@
     async function craftArtifact(speaker) {
       $('craftQwenBtn').disabled = true;
       $('craftNemoBtn').disabled = true;
+      $('craftGemmaBtn').disabled = true;
       try {
         await fetch('/api/artifact', {
           method: 'POST',
@@ -1122,6 +1460,7 @@
     }
     $('craftQwenBtn').onclick = () => craftArtifact('Qwen4');
     $('craftNemoBtn').onclick = () => craftArtifact('Nemotron');
+    $('craftGemmaBtn').onclick = () => craftArtifact('Gemma');
 
     $('mysteryBtn').onclick = async () => {
       $('mysteryBtn').disabled = true;
@@ -1202,6 +1541,11 @@
 
     $('pauseNemoBtn').onclick = async () => {
       await fetch('/api/pause-agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent: 'Nemotron' }) });
+      refresh();
+    };
+
+    $('pauseGemmaBtn').onclick = async () => {
+      await fetch('/api/pause-agent', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ agent: 'Gemma' }) });
       refresh();
     };
 

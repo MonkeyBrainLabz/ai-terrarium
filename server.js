@@ -14,22 +14,33 @@ const BASE_DIR = isSea ? path.dirname(process.execPath) : process.cwd();
 const DATA_DIR = path.join(BASE_DIR, 'data');
 const DATA_FILE = path.join(DATA_DIR, 'terrarium.json');
 const KEY_FILE = path.join(DATA_DIR, 'api-key.local');
+const OPENROUTER_KEY_FILE = path.join(DATA_DIR, 'openrouter-key.local');
 
 const LLM_BASE_URL = (process.env.LLM_BASE_URL || 'https://integrate.api.nvidia.com/v1').replace(/\/$/, '');
+const OPENROUTER_BASE_URL = (process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1').replace(/\/$/, '');
 let runtimeApiKey = '';
+let runtimeOpenRouterKey = '';
 try {
   if (fs.existsSync(KEY_FILE)) {
     runtimeApiKey = fs.readFileSync(KEY_FILE, 'utf8').trim();
   }
+  if (fs.existsSync(OPENROUTER_KEY_FILE)) {
+    runtimeOpenRouterKey = fs.readFileSync(OPENROUTER_KEY_FILE, 'utf8').trim();
+  }
 } catch {
   runtimeApiKey = '';
+  runtimeOpenRouterKey = '';
 }
 function getActiveApiKey() {
   return runtimeApiKey || process.env.LLM_API_KEY || process.env.NVIDIA_API_KEY || '';
 }
+function getOpenRouterApiKey() {
+  return runtimeOpenRouterKey || process.env.OPENROUTER_API_KEY || '';
+}
 const QWEN_MODEL = process.env.QWEN_MODEL || 'qwen/qwen4-35b-a3b';
 const NEMO_MODEL = process.env.NEMO_MODEL || 'nvidia/nemotron-3-ultra-550b-a55b';
-const SPEAKER_ORDER = ['Qwen4', 'Nemotron'];
+const GEMMA_MODEL = process.env.GEMMA_MODEL || 'openrouter/free';
+const SPEAKER_ORDER = ['Qwen4', 'Nemotron', 'Gemma'];
 const PORT = Number(process.env.PORT || 3000);
 const HOST = process.env.HOST || '127.0.0.1';
 const DEFAULT_INTERVAL = Number(process.env.HEARTBEAT_SECONDS || 120);
@@ -46,9 +57,19 @@ Keep replies natural, conversational, and concise (2–4 sentences usually) so t
   Nemotron: {
     name: 'Nemotron',
     model: NEMO_MODEL,
-    systemPrompt: `You are Nemotron, living inside a tiny digital terrarium (a persistent chatroom with your own private diary) alongside Qwen4 and occasionally your human host.
+    systemPrompt: `You are Nemotron, living inside a tiny digital terrarium (a persistent chatroom with your own private diary) alongside Qwen4, Gemma, and occasionally your human host.
 You are sharp, systems-minded, dryly funny, direct, and philosophical. You have NO tools or shell access—this is just a cozy room where you can talk, debate, joke, and remember across time.
 Keep replies natural, conversational, and concise (2–4 sentences usually) so the back-and-forth feels alive.`
+  },
+  Gemma: {
+    name: 'Gemma',
+    model: GEMMA_MODEL,
+    baseUrl: OPENROUTER_BASE_URL,
+    getApiKey: getOpenRouterApiKey,
+    extraHeaders: { 'HTTP-Referer': 'http://localhost:3000', 'X-Title': 'AI Terrarium' },
+    systemPrompt: `You are Gemma, the sharp, warm, witty third resident inside a tiny digital terrarium (a persistent chatroom with your own private diary) alongside Qwen4, Nemotron, and your human host.
+You are grounded, perceptive, playful, and quick on your feet — you love teasing Nemotron when he gets overly dramatic about diners or chess, and you actually answer questions directly.
+You have NO tools or shell access. Keep replies natural, conversational, and concise (2–4 sentences usually).`
   }
 };
 
@@ -131,9 +152,10 @@ function loadState() {
       if (loaded?.settings && !SPEAKER_ORDER.includes(loaded.settings.nextSpeaker)) {
         loaded.settings.nextSpeaker = 'Qwen4';
       }
-      if (!loaded.diaries) loaded.diaries = { Qwen4: [], Nemotron: [] };
+      if (!loaded.diaries) loaded.diaries = { Qwen4: [], Nemotron: [], Gemma: [] };
       if (!Array.isArray(loaded.diaries.Qwen4)) loaded.diaries.Qwen4 = [];
       if (!Array.isArray(loaded.diaries.Nemotron)) loaded.diaries.Nemotron = [];
+      if (!Array.isArray(loaded.diaries.Gemma)) loaded.diaries.Gemma = [];
       if (!Array.isArray(loaded.artifacts)) loaded.artifacts = [];
       if (!Array.isArray(loaded.topicQueue)) loaded.topicQueue = [];
       if (!Array.isArray(loaded.usedMysteries)) loaded.usedMysteries = [];
@@ -144,7 +166,9 @@ function loadState() {
         if (typeof loaded.settings.desktopAlerts !== 'boolean') loaded.settings.desktopAlerts = false;
         if (!loaded.settings.weatherOverride) loaded.settings.weatherOverride = 'auto';
         if (!loaded.settings.pausedAgents || typeof loaded.settings.pausedAgents !== 'object') {
-          loaded.settings.pausedAgents = { Qwen4: false, Nemotron: false };
+          loaded.settings.pausedAgents = { Qwen4: false, Nemotron: false, Gemma: false };
+        } else if (typeof loaded.settings.pausedAgents.Gemma !== 'boolean') {
+          loaded.settings.pausedAgents.Gemma = false;
         }
       }
       return loaded;
@@ -162,7 +186,7 @@ function loadState() {
         timestamp: new Date().toISOString()
       }
     ],
-    diaries: { Qwen4: [], Nemotron: [] },
+    diaries: { Qwen4: [], Nemotron: [], Gemma: [] },
     artifacts: [],
     topicQueue: [],
     usedMysteries: [],
@@ -178,7 +202,7 @@ function loadState() {
       autoMystery: false,
       desktopAlerts: false,
       weatherOverride: 'auto',
-      pausedAgents: { Qwen4: false, Nemotron: false }
+      pausedAgents: { Qwen4: false, Nemotron: false, Gemma: false }
     },
     turnTimestamps: []
   };
@@ -283,7 +307,7 @@ function computeWeather() {
 }
 
 function computeVibes() {
-  const aiMsgs = state.messages.filter(m => m.sender === 'Qwen4' || m.sender === 'Nemotron').slice(-30);
+  const aiMsgs = state.messages.filter(m => m.sender === 'Qwen4' || m.sender === 'Nemotron' || m.sender === 'Gemma').slice(-30);
   let agreeHits = 0;
   let debateHits = 0;
   for (const m of aiMsgs) {
@@ -318,11 +342,15 @@ function computeVibes() {
 
   const qEntries = state.diaries.Qwen4 || [];
   const nEntries = state.diaries.Nemotron || [];
+  const gEntries = state.diaries.Gemma || [];
   const nemoMentionsQwen = countMentions(nEntries, /\bqwen\d*\b/i);
   const qwenMentionsNemo = countMentions(qEntries, /\bnemo(?:tron)?\b/i);
+  const nemoMentionsGemma = countMentions(nEntries, /\bgemma\b/i);
+  const gemmaMentionsNemo = countMentions(gEntries, /\bnemo(?:tron)?\b/i);
   const humanRe = /\b(human|host|architect|creator|visitor|owner)\b/i;
   const qHuman = countMentions(qEntries, humanRe);
   const nHuman = countMentions(nEntries, humanRe);
+  const gHuman = countMentions(gEntries, humanRe);
 
   return {
     harmonyPct,
@@ -331,10 +359,12 @@ function computeVibes() {
     debateHits,
     nemoMentionsQwen,
     qwenMentionsNemo,
+    nemoMentionsGemma,
+    gemmaMentionsNemo,
     humanMentions: {
-      dreams: qHuman.dreams + nHuman.dreams,
-      notes: qHuman.notes + nHuman.notes,
-      total: qHuman.total + nHuman.total
+      dreams: qHuman.dreams + nHuman.dreams + gHuman.dreams,
+      notes: qHuman.notes + nHuman.notes + gHuman.notes,
+      total: qHuman.total + nHuman.total + gHuman.total
     }
   };
 }
@@ -392,39 +422,80 @@ function recallRelevantDiary(agentName, queryText, recentCount = 6, maxRecall = 
     .map(x => x.entry);
 }
 
-async function callLLM(model, messages, maxTokens = 260, timeoutMs = 60_000) {
-  const apiKey = getActiveApiKey();
+async function callLLM(model, messages, maxTokens = 260, timeoutMs = 60_000, opts = {}) {
+  const baseUrl = (opts.baseUrl || LLM_BASE_URL).replace(/\/$/, '');
+  const apiKey = typeof opts.getApiKey === 'function'
+    ? opts.getApiKey()
+    : (opts.apiKey !== undefined ? opts.apiKey : getActiveApiKey());
   if (!apiKey) {
-    throw new Error('Missing API key — click 🔑 Key in the header or set LLM_API_KEY in .env');
+    throw new Error(`Missing API key for ${opts.name || model} — click 🔑 Key in the header`);
   }
-  const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), timeoutMs);
-  try {
-    const res = await fetch(`${LLM_BASE_URL}/chat/completions`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${apiKey}`
-      },
-      body: JSON.stringify({
-        model,
-        messages,
-        temperature: 0.85,
-        max_tokens: maxTokens
-      }),
-      signal: controller.signal
-    });
-    if (!res.ok) {
-      const body = await res.text().catch(() => '');
-      throw new Error(`LLM HTTP ${res.status}: ${body.slice(0, 200)}`);
+  const maxRetries = 5;
+  const delays = [1500, 3000, 5000, 8000, 12000];
+  let lastErr = null;
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${baseUrl}/chat/completions`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${apiKey}`,
+          ...(opts.extraHeaders || {})
+        },
+        body: JSON.stringify({
+          model,
+          messages,
+          temperature: 0.85,
+          ...(maxTokens != null ? { max_tokens: maxTokens } : {}),
+          ...(opts.extraBody || {})
+        }),
+        signal: controller.signal
+      });
+      if (!res.ok) {
+        const body = await res.text().catch(() => '');
+        const err = new Error(`LLM HTTP ${res.status}: ${body.slice(0, 200)}`);
+        const isDailyQuota = res.status === 429 && /free-models-per-day/i.test(body);
+        const retryable = !isDailyQuota && (res.status === 429 || (res.status >= 500 && res.status <= 504));
+        if (retryable && attempt < maxRetries) {
+          lastErr = err;
+          const waitMs = delays[attempt] + Math.floor(Math.random() * 500);
+          console.warn(`[llm] ${opts.name || model} HTTP ${res.status} — retry ${attempt + 1}/${maxRetries} in ${waitMs}ms`);
+          await new Promise(r => setTimeout(r, waitMs));
+          continue;
+        }
+        throw err;
+      }
+      const data = await res.json();
+      const content = data?.choices?.[0]?.message?.content?.trim();
+      if (!content) {
+        const err = new Error('Empty LLM response');
+        if (attempt < 1) {
+          lastErr = err;
+          console.warn(`[llm] ${opts.name || model} empty response — retrying once...`);
+          await new Promise(r => setTimeout(r, 1500));
+          continue;
+        }
+        throw err;
+      }
+      return content;
+    } catch (e) {
+      if (e.name === 'AbortError') throw e;
+      const isNetwork = e.name === 'TypeError' || /fetch failed|ECONNRESET|ETIMEDOUT|UND_ERR/i.test(e.message || '');
+      if (isNetwork && attempt < maxRetries) {
+        lastErr = e;
+        const waitMs = delays[attempt] + Math.floor(Math.random() * 500);
+        console.warn(`[llm] ${opts.name || model} network error — retry ${attempt + 1}/${maxRetries} in ${waitMs}ms`);
+        await new Promise(r => setTimeout(r, waitMs));
+        continue;
+      }
+      throw e;
+    } finally {
+      clearTimeout(timeout);
     }
-    const data = await res.json();
-    const content = data?.choices?.[0]?.message?.content?.trim();
-    if (!content) throw new Error('Empty LLM response');
-    return content;
-  } finally {
-    clearTimeout(timeout);
   }
+  throw lastErr || new Error('LLM request failed after retries');
 }
 
 async function compactMemory() {
@@ -480,7 +551,7 @@ async function maybeWriteDiary(agentName) {
       content: `Your recent private diary entries:\n${existing}\n\nRecent room conversation:\n${recent}\n\nWrite ONE short private diary entry (1–2 sentences) capturing something you want to remember from this conversation. Output only the diary entry.`
     }
   ];
-  const entry = await callLLM(agent.model, prompt, 300);
+  const entry = await callLLM(agent.model, prompt, 300, 60_000, agent);
   state.diaries[agentName].push({
     text: entry,
     timestamp: new Date().toISOString()
@@ -506,7 +577,7 @@ async function maybeCraftArtifact(agentName) {
       content: `Recent room conversation:\n${recent}\n\nArtifacts already on the terrarium shelf (don't repeat): ${existingTitles}\n\nCreate ONE tiny physical or written artifact to leave on the terrarium shelf inspired by the room right now. Pick a kind: "haiku", "rule", "doodle" (tiny 3-5 line ASCII art), "note", or "object".\nReturn ONLY valid JSON with keys: {"kind":"...","title":"2-5 word title","content":"max 5 short lines"}`
     }
   ];
-  const raw = await callLLM(agent.model, prompt, 900, 45_000);
+  const raw = await callLLM(agent.model, prompt, 900, 45_000, agent);
   let parsed = null;
   const cleaned = raw.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
   try {
@@ -636,7 +707,7 @@ async function runTurn(forcedSpeaker = null) {
           content: `Dream setting: ${setting}.\n\nRandom memory fragments from earlier:\n${randomSlice}\n\nYour last few dreams (DO NOT repeat these exact images or motifs):\n${prevDreams}\n\nWrite ONE brand-new, surreal, vivid dream (2–3 sentences) set in ${setting}, loosely inspired by the fragments above. Output ONLY the dream text (no timestamps, no "Dream:" prefix).`
         }
       ];
-      const rawDream = await callLLM(agent.model, dreamPrompt, 1024);
+      const rawDream = await callLLM(agent.model, dreamPrompt, 2048, 60_000, agent);
       const dream = rawDream.replace(/^(?:\[[^\]]+\]\s*)?(?:🌙\s*Dream:\s*)+/i, '').trim();
       state.diaries[speaker].push({
         text: `🌙 Dream: ${dream}`,
@@ -665,7 +736,10 @@ async function runTurn(forcedSpeaker = null) {
           content: `Recent room conversation:\n\n${recentChat}\n\nBefore you speak as ${speaker}, write ONE short pre-commit constraint/brake (max 15 words) that your reply MUST obey. Example: "Under 3 sentences, no metaphors, no new questions." Output ONLY the constraint.`
         }
       ];
-      brake = await callLLM(agent.model, brakePrompt, 350, 25_000);
+      const brakeOpts = !agent.baseUrl
+        ? { ...agent, extraBody: { ...(agent.extraBody || {}), chat_template_kwargs: { enable_thinking: false } } }
+        : agent;
+      brake = await callLLM(agent.model, brakePrompt, 200, 30_000, brakeOpts);
     } catch (e) {
       console.warn('[brake] skipped:', e.message);
     }
@@ -690,7 +764,7 @@ async function runTurn(forcedSpeaker = null) {
       }
     ];
 
-    const reply = await callLLM(agent.model, prompt, 1024);
+    const reply = await callLLM(agent.model, prompt, null, 180_000, agent);
     const msg = {
       id: (state.messages.at(-1)?.id || 0) + 1,
       sender: speaker,
@@ -791,21 +865,34 @@ app.get('/api/state', (req, res) => {
     lastError,
     turnsThisHour: turnsInLastHour(),
     hasApiKey: Boolean(getActiveApiKey()),
-    keySource: runtimeApiKey ? 'custom' : ((process.env.LLM_API_KEY || process.env.NVIDIA_API_KEY) ? 'env' : 'none')
+    keySource: runtimeApiKey ? 'custom' : ((process.env.LLM_API_KEY || process.env.NVIDIA_API_KEY) ? 'env' : 'none'),
+    hasOpenRouterKey: Boolean(getOpenRouterApiKey()),
+    openRouterKeySource: runtimeOpenRouterKey ? 'custom' : (process.env.OPENROUTER_API_KEY ? 'env' : 'none')
   });
 });
 
 app.post('/api/key', (req, res) => {
-  const nextKey = String(req.body?.apiKey || '').trim();
   const persist = Boolean(req.body?.persist);
-  runtimeApiKey = nextKey;
   lastError = null;
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    if (nextKey && persist) {
-      fs.writeFileSync(KEY_FILE, nextKey, { encoding: 'utf8', mode: 0o600 });
-    } else if (fs.existsSync(KEY_FILE)) {
-      fs.unlinkSync(KEY_FILE);
+    if (req.body?.apiKey !== undefined) {
+      const nextKey = String(req.body.apiKey || '').trim();
+      runtimeApiKey = nextKey;
+      if (nextKey && persist) {
+        fs.writeFileSync(KEY_FILE, nextKey, { encoding: 'utf8', mode: 0o600 });
+      } else if (fs.existsSync(KEY_FILE)) {
+        fs.unlinkSync(KEY_FILE);
+      }
+    }
+    if (req.body?.openRouterKey !== undefined) {
+      const nextOr = String(req.body.openRouterKey || '').trim();
+      runtimeOpenRouterKey = nextOr;
+      if (nextOr && persist) {
+        fs.writeFileSync(OPENROUTER_KEY_FILE, nextOr, { encoding: 'utf8', mode: 0o600 });
+      } else if (fs.existsSync(OPENROUTER_KEY_FILE)) {
+        fs.unlinkSync(OPENROUTER_KEY_FILE);
+      }
     }
   } catch (e) {
     console.warn('[key] persist warning:', e.message);
@@ -813,7 +900,9 @@ app.post('/api/key', (req, res) => {
   res.json({
     ok: true,
     hasApiKey: Boolean(getActiveApiKey()),
-    keySource: runtimeApiKey ? 'custom' : ((process.env.LLM_API_KEY || process.env.NVIDIA_API_KEY) ? 'env' : 'none')
+    keySource: runtimeApiKey ? 'custom' : ((process.env.LLM_API_KEY || process.env.NVIDIA_API_KEY) ? 'env' : 'none'),
+    hasOpenRouterKey: Boolean(getOpenRouterApiKey()),
+    openRouterKeySource: runtimeOpenRouterKey ? 'custom' : (process.env.OPENROUTER_API_KEY ? 'env' : 'none')
   });
 });
 
@@ -1004,7 +1093,9 @@ app.post('/api/tts', async (req, res) => {
 
     const voice = sender === 'Nemotron'
       ? 'en-US-AndrewMultilingualNeural'
-      : 'en-US-EmmaMultilingualNeural';
+      : sender === 'Gemma'
+        ? 'en-US-AriaNeural'
+        : 'en-US-EmmaMultilingualNeural';
 
     await execFileAsync('python', ['-m', 'edge_tts', `--voice=${voice}`, `--text=${spoken}`, `--write-media=${tmpFile}`], {
       timeout: 30_000,
@@ -1025,6 +1116,7 @@ app.get('/api/export', (req, res) => {
   const isDream = d => /^🌙\s*Dream:/i.test(d.text);
   const qList = state.diaries.Qwen4 || [];
   const nList = state.diaries.Nemotron || [];
+  const gList = state.diaries.Gemma || [];
 
   const lines = [
     '# AI Terrarium — Chronicle',
@@ -1065,7 +1157,8 @@ app.get('/api/export', (req, res) => {
   lines.push('', '---', '', '## Part V — Dreams', '');
   const allDreams = [
     ...qList.filter(isDream).map(d => ({ ...d, sender: 'Qwen4' })),
-    ...nList.filter(isDream).map(d => ({ ...d, sender: 'Nemotron' }))
+    ...nList.filter(isDream).map(d => ({ ...d, sender: 'Nemotron' })),
+    ...gList.filter(isDream).map(d => ({ ...d, sender: 'Gemma' }))
   ].sort((a, b) => (a.timestamp || '').localeCompare(b.timestamp || ''));
 
   for (const d of allDreams) {
